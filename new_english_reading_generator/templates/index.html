@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>英语阅读题生成系统</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <button class="toggle-sidebar" id="toggleSidebar">
+        <i class="fas fa-bars"></i>
+    </button>
+
+    <div class="container">
+        <!-- 侧边栏 -->
+        <div class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <i class="fas fa-book-open fa-2x"></i>
+                <h1>英语阅读题生成系统</h1>
+            </div>
+
+            <div class="sidebar-section">
+                <h2><i class="fas fa-history"></i> 历史记录</h2>
+                <div id="historyList">
+                    <div class="empty-state">
+                        <i class="fas fa-history"></i>
+                        <p>加载中...</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sidebar-section">
+                <h2><i class="fas fa-cog"></i> 题型设置</h2>
+                <div class="question-types">
+                    <input type="checkbox" id="type1" class="type-checkbox" value="主旨大意" checked>
+                    <label for="type1" class="type-label">主旨大意</label>
+
+                    <input type="checkbox" id="type2" class="type-checkbox" value="细节理解" checked>
+                    <label for="type2" class="type-label">细节理解</label>
+
+                    <input type="checkbox" id="type3" class="type-checkbox" value="推理判断">
+                    <label for="type3" class="type-label">推理判断</label>
+
+                    <input type="checkbox" id="type4" class="type-checkbox" value="词义猜测">
+                    <label for="type4" class="type-label">词义猜测</label>
+
+                    <input type="checkbox" id="type5" class="type-checkbox" value="作者意图">
+                    <label for="type5" class="type-label">作者意图</label>
+                </div>
+            </div>
+        </div>
+
+        <!-- 主内容区域 -->
+        <div class="main-content">
+            <div class="header">
+                <div>
+                    <h1>基于Qwen2-7B-Instruct的英语阅读题生成系统</h1>
+                    <p>上传英语文章或直接输入内容，自动生成高质量的阅读理解题目</p>
+                </div>
+                <div id="connectionStatus" class="connection-status">
+                    <i class="fas fa-circle connection-dot"></i>
+                    <span>检查连接...</span>
+                </div>
+            </div>
+
+            <div class="two-column">
+                <!-- 左侧：输入区域 -->
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title"><i class="fas fa-edit"></i> 输入文章</h2>
+                    </div>
+
+                    <div class="file-upload" id="fileUpload">
+                        <i class="fas fa-cloud-upload-alt"></i>
+                        <h3>上传文本文件</h3>
+                        <p>支持 .txt 格式</p>
+                        <input type="file" id="fileInput" class="file-input" accept=".txt">
+                    </div>
+
+                    <textarea id="articleInput" placeholder="请输入或粘贴英语文章内容..."></textarea>
+
+                    <div class="article-stats">
+                        <span id="charCount">0</span> 字符
+                    </div>
+
+                    <button id="generateBtn" class="btn btn-primary btn-block" style="margin-top: 20px;">
+                        <i class="fas fa-magic"></i> 生成题目
+                    </button>
+
+                    <button id="cancelBtn" class="btn btn-danger btn-block" style="margin-top: 10px; display: none;">
+                        <i class="fas fa-stop"></i> 取消生成
+                    </button>
+                </div>
+
+                <!-- 右侧：输出区域 -->
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title"><i class="fas fa-list-alt"></i> 生成的题目</h2>
+                    </div>
+
+                    <div id="loading" class="loading">
+                        <div class="spinner"></div>
+                        <p>正在生成题目，这可能需要一些时间...</p>
+                        <div class="progress-info">
+                            <div class="progress-bar">
+                                <div class="progress-fill" id="progressFill"></div>
+                            </div>
+                            <div id="progressText">初始化模型...</div>
+                        </div>
+                    </div>
+
+                    <div id="errorAlert" class="alert alert-error" style="display: none;"></div>
+
+                    <div id="successAlert" class="alert alert-success" style="display: none;">
+                        <i class="fas fa-check-circle"></i> 题目生成成功！
+                    </div>
+
+                    <div id="questionsOutput">
+                        <div class="empty-state">
+                            <i class="fas fa-file-alt"></i>
+                            <h3>尚未生成题目</h3>
+                            <p>请在左侧输入文章内容并点击“生成题目”按钮</p>
+                        </div>
+                    </div>
+
+                    <div id="exportSection" class="export-section" style="display: none;">
+                        <input type="text" id="exportFilename" class="export-input" value="英语阅读题目.docx" placeholder="请输入导出文件名">
+                        <button id="exportBtn" class="btn btn-success">
+                            <i class="fas fa-download"></i> 导出Word文档
+                        </button>
+                    </div>
+
+                    <!-- 图片生成部分 -->
+                    <div id="imageGenerationSection" class="image-section" style="display: none;">
+                        <div class="card-header">
+                            <h2 class="card-title"><i class="fas fa-image"></i> 文章配图生成</h2>
+                        </div>
+
+                        <div id="imageError" class="image-error" style="display: none;"></div>
+                        <div id="imageSuccess" class="image-success" style="display: none;"></div>
+
+                        <div class="image-controls">
+                            <select id="imageStyleSelect" class="style-select">
+                                <option value="realistic">写实风格</option>
+                                <option value="cartoon">卡通风格</option>
+                                <option value="oil_painting">油画风格</option>
+                                <option value="watercolor">水彩风格</option>
+                                <option value="minimalist">极简风格</option>
+                                <option value="fantasy">奇幻风格</option>
+                            </select>
+
+                            <div class="image-buttons">
+                                <button id="generateImageBtn" class="btn btn-primary">
+                                    <i class="fas fa-magic"></i> 生成配图
+                                </button>
+                                <button id="regenerateImageBtn" class="btn btn-warning" style="display: none;">
+                                    <i class="fas fa-redo"></i> 重新生成
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="imageLoading" class="image-loading" style="display: none;">
+                            <div class="image-spinner"></div>
+                            <p>正在生成配图...</p>
+                        </div>
+
+                        <div id="imageContainer">
+                            <div class="image-placeholder">
+                                <i class="fas fa-image"></i>
+                                <p>点击“生成配图”按钮为文章创建配图</p>
+                            </div>
+                        </div>
+
+                        <div id="imagePrompt" class="image-prompt" style="display: none;">
+                            <strong>提示词:</strong> <span id="promptText"></span>
+                        </div>
+
+                        <div id="imageActions" class="image-actions" style="display: none;">
+                            <button id="downloadImageBtn" class="download-image-btn">
+                                <i class="fas fa-download"></i> 下载图片
+                            </button>
+                            <button id="useAsThumbnailBtn" class="btn btn-success">
+                                <i class="fas fa-thumbtack"></i> 设为封面
+                            </button>
+                        </div>
+
+                        <div class="image-stats">
+                            <span id="imageStatus">准备生成配图</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局变量
+        let currentArticle = '';
+        let currentQuestions = null;
+        let historyData = [];
+        let generateTimeout = null;
+        let progressInterval = null;
+        let currentRequest = null;
+        let currentImageData = null;
+        let generatedImageUrl = null;
+
+        // DOM元素
+        const toggleSidebar = document.getElementById('toggleSidebar');
+        const sidebar = document.getElementById('sidebar');
+        const fileUpload = document.getElementById('fileUpload');
+        const fileInput = document.getElementById('fileInput');
+        const articleInput = document.getElementById('articleInput');
+        const charCount = document.getElementById('charCount');
+        const generateBtn = document.getElementById('generateBtn');
+        const cancelBtn = document.getElementById('cancelBtn');
+        const loading = document.getElementById('loading');
+        const errorAlert = document.getElementById('errorAlert');
+        const successAlert = document.getElementById('successAlert');
+        const questionsOutput = document.getElementById('questionsOutput');
+        const exportSection = document.getElementById('exportSection');
+        const exportBtn = document.getElementById('exportBtn');
+        const exportFilename = document.getElementById('exportFilename');
+        const historyList = document.getElementById('historyList');
+        const connectionStatus = document.getElementById('connectionStatus');
+        const progressFill = document.getElementById('progressFill');
+        const progressText = document.getElementById('progressText');
+
+        // 图片生成相关DOM元素
+        const imageGenerationSection = document.getElementById('imageGenerationSection');
+        const imageStyleSelect = document.getElementById('imageStyleSelect');
+        const generateImageBtn = document.getElementById('generateImageBtn');
+        const regenerateImageBtn = document.getElementById('regenerateImageBtn');
+        const imageLoading = document.getElementById('imageLoading');
+        const imageContainer = document.getElementById('imageContainer');
+        const imageError = document.getElementById('imageError');
+        const imageSuccess = document.getElementById('imageSuccess');
+        const imagePrompt = document.getElementById('imagePrompt');
+        const promptText = document.getElementById('promptText');
+        const imageActions = document.getElementById('imageActions');
+        const downloadImageBtn = document.getElementById('downloadImageBtn');
+        const useAsThumbnailBtn = document.getElementById('useAsThumbnailBtn');
+        const imageStatus = document.getElementById('imageStatus');
+
+        // API基础URL - 根据你的服务器地址修改
+        // 注意：如果你之前使用的是 'http://117.50.220.119:5000/api'，请保持原样
+        window.API_BASE = '/api'; // 如果前后端同域，使用相对路径更安全
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log("页面初始化...");
+            loadHistory();
+            checkConnection();
+            initImageGeneration();
+
+            // 移动端侧边栏切换
+            if (window.innerWidth <= 768) {
+                sidebar.classList.remove('active');
+            }
+
+            // 字符计数
+            articleInput.addEventListener('input', function() {
+                charCount.textContent = this.value.length;
+            });
+        });
+
+        // 初始化图片生成功能
+        function initImageGeneration() {
+            // 加载图片风格列表
+            loadImageStyles();
+
+            // 生成图片按钮点击事件 - 关键修改点：使用 generate_image（下划线）
+            generateImageBtn.addEventListener('click', function() {
+                generateArticleImage();
+            });
+
+            // 重新生成图片按钮
+            regenerateImageBtn.addEventListener('click', function() {
+                generateArticleImage();
+            });
+
+            // 下载图片按钮
+            downloadImageBtn.addEventListener('click', downloadGeneratedImage);
+
+            // 设为封面按钮
+            useAsThumbnailBtn.addEventListener('click', useImageAsThumbnail);
+        }
+
+        // 加载图片风格列表
+        function loadImageStyles() {
+            fetch(`${API_BASE}/image_styles`)
+                .then(response => {
+                    if (!response.ok) {
+                        console.warn('无法加载图片风格列表，使用默认列表');
+                        return { styles: [] };
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.styles && data.styles.length > 0) {
+                        // 清空现有选项
+                        imageStyleSelect.innerHTML = '';
+
+                        // 添加新选项
+                        data.styles.forEach(style => {
+                            const option = document.createElement('option');
+                            option.value = style.id;
+                            option.textContent = style.name;
+                            if (style.description) {
+                                option.title = style.description;
+                            }
+                            imageStyleSelect.appendChild(option);
+                        });
+
+                        // 如果有API未配置的提示
+                        if (data.api_configured === false) {
+                            console.warn('Stability AI API未配置，图片生成可能不可用');
+                        }
+                    }
+                })
+                .catch(error => {
+                    console.log('加载图片风格失败，使用默认风格:', error);
+                    // 保持现有的默认选项
+                });
+        }
+
+        // 检查连接状态
+        function checkConnection() {
+            fetch(`${API_BASE}/health`)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`HTTP错误! 状态: ${response.status}`);
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.status === 'ok') {
+                        connectionStatus.innerHTML = '<i class="fas fa-circle connection-dot connected"></i><span>连接正常</span>';
+                        console.log("✅ 后端连接正常");
+                        // 检查Stability API状态
+                        if (data.stability_api === 'configured') {
+                            console.log("✅ Stability AI API已配置");
+                        } else {
+                            console.warn("⚠️ Stability AI API未配置");
+                        }
+                    } else {
+                        connectionStatus.innerHTML = '<i class="fas fa-circle connection-dot error"></i><span>连接异常</span>';
+                    }
+                })
+                .catch(error => {
+                    connectionStatus.innerHTML = '<i class="fas fa-circle connection-dot error"></i><span>连接失败</span>';
+                    console.error('连接检查失败:', error);
+                });
+        }
+
+        // 侧边栏切换
+        toggleSidebar.addEventListener('click', function() {
+            sidebar.classList.toggle('active');
+        });
+
+        // 文件上传
+        fileUpload.addEventListener('click', function() {
+            fileInput.click();
+        });
+
+        fileInput.addEventListener('change', function(e) {
+            if (e.target.files.length > 0) {
+                const file = e.target.files[0];
+                const reader = new FileReader();
+
+                reader.onload = function(e) {
+                    articleInput.value = e.target.result;
+                    charCount.textContent = e.target.result.length;
+                    console.log("文件加载成功，字符数:", e.target.result.length);
+                };
+
+                if (file.type === 'text/plain' || file.name.endsWith('.txt')) {
+                    reader.readAsText(file);
+                } else {
+                    alert('不支持的文件格式，请上传.txt文件');
+                }
+            }
+        });
+
+        // 生成题目
+        generateBtn.addEventListener('click', function() {
+            currentArticle = articleInput.value.trim();
+
+            if (!currentArticle) {
+                showError('请输入文章内容');
+                return;
+            }
+
+            if (currentArticle.length < 50) {
+                showError('文章内容太短，请提供更长的文章');
+                return;
+            }
+
+            const selectedTypes = getSelectedQuestionTypes();
+            if (selectedTypes.length === 0) {
+                showError('请至少选择一种题型');
+                return;
+            }
+
+            console.log("开始生成题目，题型:", selectedTypes);
+            generateQuestions(currentArticle, selectedTypes);
+        });
+
+        // 取消生成
+        cancelBtn.addEventListener('click', function() {
+            if (currentRequest) {
+                currentRequest.abort();
+            }
+            resetGenerateState();
+            showError('生成已取消');
+        });
+
+        // 获取选中的题型
+        function getSelectedQuestionTypes() {
+            const checkboxes = document.querySelectorAll('.type-checkbox:checked');
+            return Array.from(checkboxes).map(cb => cb.value);
+        }
+
+        // 生成题目函数
+        function generateQuestions(article, questionTypes) {
+            // 设置生成状态
+            generateBtn.disabled = true;
+            cancelBtn.style.display = 'block';
+            loading.style.display = 'block';
+            questionsOutput.innerHTML = '';
+            errorAlert.style.display = 'none';
+            successAlert.style.display = 'none';
+            exportSection.style.display = 'none';
+            imageGenerationSection.style.display = 'none';
+
+            // 启动进度动画
+            startProgressAnimation();
+
+            // 创建超时处理
+            generateTimeout = setTimeout(() => {
+                if (currentRequest) {
+                    currentRequest.abort();
+                }
+                resetGenerateState();
+                showError('生成超时，请重试或缩短文章长度');
+            }, 120000); // 2分钟超时
+
+            // 创建AbortController用于取消请求
+            const controller = new AbortController();
+            currentRequest = controller;
+
+            console.log('发送生成请求到后端...');
+
+            fetch(`${API_BASE}/generate`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    article: article,
+                    question_types: questionTypes
+                }),
+                signal: controller.signal
+            })
+            .then(response => {
+                console.log('收到响应，状态:', response.status);
+                if (!response.ok) {
+                    throw new Error(`HTTP错误! 状态: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                console.log('解析后的数据:', data);
+                clearTimeout(generateTimeout);
+                stopProgressAnimation();
+                resetGenerateState();
+
+                if (data.error) {
+                    showError(data.error);
+                } else {
+                    currentQuestions = data;
+                    displayQuestions(data);
+                    exportSection.style.display = 'flex';
+                    successAlert.style.display = 'block';
+                    loadHistory(); // 刷新历史记录
+
+                    // 显示图片生成部分
+                    showImageGenerationSection();
+                }
+            })
+            .catch(error => {
+                console.error('请求错误:', error);
+                clearTimeout(generateTimeout);
+                stopProgressAnimation();
+                resetGenerateState();
+
+                if (error.name === 'AbortError') {
+                    console.log('请求已取消');
+                } else {
+                    showError('请求失败: ' + error.message);
+                }
+            });
+        }
+
+        // 重置生成状态
+        function resetGenerateState() {
+            generateBtn.disabled = false;
+            cancelBtn.style.display = 'none';
+            loading.style.display = 'none';
+            currentRequest = null;
+        }
+
+        // 进度动画
+        function startProgressAnimation() {
+            let progress = 0;
+            progressInterval = setInterval(() => {
+                progress += 0.5;
+                if (progress > 90) progress = 90; // 不超过90%，等待实际完成
+                progressFill.style.width = `${progress}%`;
+
+                if (progress < 30) {
+                    progressText.textContent = '初始化模型...';
+                } else if (progress < 60) {
+                    progressText.textContent = '处理文章内容...';
+                } else {
+                    progressText.textContent = '生成题目中...';
+                }
+            }, 500);
+        }
+
+        function stopProgressAnimation() {
+            if (progressInterval) {
+                clearInterval(progressInterval);
+                progressFill.style.width = '100%';
+                progressText.textContent = '完成!';
+            }
+        }
+
+        // 显示题目
+        function displayQuestions(data) {
+            console.log('显示题目数据:', data);
+
+            if (!data || !data.questions || data.questions.length === 0) {
+                console.log('没有题目数据');
+                questionsOutput.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fas fa-exclamation-circle"></i>
+                        <h3>未生成任何题目</h3>
+                        <p>请尝试调整文章内容或题型选择</p>
+                    </div>
+                `;
+                return;
+            }
+
+            let html = '';
+
+            data.questions.forEach((question, index) => {
+                console.log(`处理第${index + 1}个问题:`, question);
+
+                // 确保所有必需的字段都存在
+                const questionText = question.question || '问题内容为空';
+                const options = question.options || {};
+                const answer = question.answer || '未提供答案';
+                const explanation = question.explanation || '未提供解析';
+                const questionType = question.type || '未知题型';
+
+                html += `
+                    <div class="question-container">
+                        <div class="question-header">
+                            <h3>题目 ${index + 1}</h3>
+                            <span class="question-type">${questionType}</span>
+                        </div>
+                        <div class="question-text">${questionText}</div>
+                        <div class="options-container">
+                            <div class="option">
+                                <span class="option-label">A</span>
+                                <span>${options.A || '选项A为空'}</span>
+                            </div>
+                            <div class="option">
+                                <span class="option-label">B</span>
+                                <span>${options.B || '选项B为空'}</span>
+                            </div>
+                            <div class="option">
+                                <span class="option-label">C</span>
+                                <span>${options.C || '选项C为空'}</span>
+                            </div>
+                            <div class="option">
+                                <span class="option-label">D</span>
+                                <span>${options.D || '选项D为空'}</span>
+                            </div>
+                        </div>
+                        <div class="answer-section">
+                            <div class="answer-title">正确答案: ${answer}</div>
+                            <div class="explanation-title">解析:</div>
+                            <div>${explanation}</div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            console.log('生成的HTML长度:', html.length);
+            questionsOutput.innerHTML = html;
+        }
+
+        // 显示图片生成部分
+        function showImageGenerationSection() {
+            imageGenerationSection.style.display = 'block';
+
+            // 重置图片区域
+            imageContainer.innerHTML = `
+                <div class="image-placeholder">
+                    <i class="fas fa-image"></i>
+                    <p>点击"生成配图"按钮为文章创建配图</p>
+                </div>
+            `;
+
+            imageError.style.display = 'none';
+            imageSuccess.style.display = 'none';
+            imagePrompt.style.display = 'none';
+            imageActions.style.display = 'none';
+            generateImageBtn.style.display = 'inline-flex';
+            regenerateImageBtn.style.display = 'none';
+            imageStatus.textContent = '准备生成配图';
+        }
+
+        // 生成文章配图 - 关键修改点：使用 generate_image（下划线）
+        function generateArticleImage() {
+            if (!currentArticle) {
+                showImageError('请先生成题目或选择历史记录');
+                return;
+            }
+
+            const style = imageStyleSelect.value;
+
+            // 显示加载状态
+            generateImageBtn.disabled = true;
+            regenerateImageBtn.disabled = true;
+            imageLoading.style.display = 'block';
+            imageError.style.display = 'none';
+            imageSuccess.style.display = 'none';
+            imageStatus.textContent = '正在生成配图...';
+
+            console.log(`发送图片生成请求，风格: ${style}`);
+
+            // 关键修改：使用 /api/generate_image（下划线）而不是 /api/generate-image（连字符）
+            fetch(`${API_BASE}/generate_image`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    article: currentArticle,
+                    style: style
+                })
+            })
+            .then(response => {
+                console.log('图片生成响应状态:', response.status);
+                if (!response.ok) {
+                    // 如果HTTP状态码不是200，尝试解析错误信息
+                    return response.json().then(errData => {
+                        throw new Error(`服务器错误 (${response.status}): ${errData.error || errData.message || response.statusText}`);
+                    });
+                }
+                return response.json();
+            })
+            .then(data => {
+                console.log('图片生成结果:', data);
+
+                generateImageBtn.disabled = false;
+                regenerateImageBtn.disabled = false;
+                imageLoading.style.display = 'none';
+
+                if (data.success) {
+                    currentImageData = data;
+                    displayGeneratedImage(data);
+                    imageStatus.textContent = '配图生成成功';
+                } else {
+                    if (data.placeholder) {
+                        showPlaceholderImage(data);
+                        imageStatus.textContent = '使用占位图片';
+                    } else {
+                        showImageError(data.message || data.error || '图片生成失败');
+                        imageStatus.textContent = '生成失败';
+                    }
+                }
+            })
+            .catch(error => {
+                console.error('图片生成请求失败:', error);
+                generateImageBtn.disabled = false;
+                regenerateImageBtn.disabled = false;
+                imageLoading.style.display = 'none';
+                showImageError('请求失败: ' + error.message);
+                imageStatus.textContent = '请求失败';
+            });
+        }
+
+        // 显示生成的图片
+        function displayGeneratedImage(imageData) {
+            imageContainer.innerHTML = '';
+
+            let imgSrc = '';
+            if (imageData.image_url) {
+                imgSrc = imageData.image_url;
+                generatedImageUrl = imageData.image_url;
+            } else if (imageData.image_base64) {
+                imgSrc = `data:image/png;base64,${imageData.image_base64}`;
+                generatedImageUrl = imgSrc;
+            } else if (imageData.local_url) {
+                imgSrc = imageData.local_url;
+                generatedImageUrl = imgSrc;
+            }
+
+            if (imgSrc) {
+                const img = document.createElement('img');
+                img.src = imgSrc;
+                img.alt = '文章配图';
+                img.className = 'image-preview';
+                img.onload = () => {
+                    console.log('图片加载完成');
+                    imageSuccess.style.display = 'block';
+                    imageSuccess.innerHTML = `<i class="fas fa-check-circle"></i> 配图生成成功！`;
+
+                    // 显示提示词
+                    if (imageData.prompt) {
+                        promptText.textContent = imageData.prompt;
+                        imagePrompt.style.display = 'block';
+                    }
+
+                    // 显示操作按钮
+                    imageActions.style.display = 'flex';
+
+                    // 显示重新生成按钮，隐藏生成按钮
+                    generateImageBtn.style.display = 'none';
+                    regenerateImageBtn.style.display = 'inline-flex';
+                };
+                img.onerror = () => {
+                    console.error('图片加载失败');
+                    showImageError('生成的图片加载失败，请尝试重新生成');
+                };
+
+                imageContainer.appendChild(img);
+            } else {
+                showImageError('未收到有效的图片数据');
+            }
+        }
+
+        // 显示占位图片
+        function showPlaceholderImage(imageData) {
+            imageContainer.innerHTML = '';
+
+            if (imageData.placeholder_url) {
+                const img = document.createElement('img');
+                img.src = imageData.placeholder_url;
+                img.alt = '占位图片';
+                img.className = 'image-preview';
+                imageContainer.appendChild(img);
+
+                imageSuccess.style.display = 'block';
+                imageSuccess.innerHTML = `<i class="fas fa-info-circle"></i> ${imageData.message || '使用占位图片'}`;
+
+                // 仍然显示重新生成按钮
+                generateImageBtn.style.display = 'none';
+                regenerateImageBtn.style.display = 'inline-flex';
+            } else {
+                imageContainer.innerHTML = `
+                    <div class="image-placeholder">
+                        <i class="fas fa-image"></i>
+                        <p>${imageData.message || '图片生成功能暂不可用'}</p>
+                    </div>
+                `;
+            }
+        }
+
+        // 显示图片错误
+        function showImageError(message) {
+            imageError.style.display = 'block';
+            imageError.innerHTML = `<i class="fas fa-exclamation-circle"></i> ${message}`;
+
+            imageContainer.innerHTML = `
+                <div class="image-placeholder">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <p>${message}</p>
+                </div>
+            `;
+
+            // 出错时仍然显示生成按钮
+            generateImageBtn.style.display = 'inline-flex';
+            regenerateImageBtn.style.display = 'none';
+        }
+
+        // 下载生成的图片
+        function downloadGeneratedImage() {
+            if (!generatedImageUrl) {
+                showImageError('没有可下载的图片');
+                return;
+            }
+
+            const link = document.createElement('a');
+            link.href = generatedImageUrl;
+            link.download = `文章配图_${new Date().toISOString().slice(0,10)}.png`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            // 显示下载成功提示
+            const originalText = downloadImageBtn.innerHTML;
+            downloadImageBtn.innerHTML = '<i class="fas fa-check"></i> 已下载';
+            setTimeout(() => {
+                downloadImageBtn.innerHTML = originalText;
+            }, 2000);
+        }
+
+        // 将图片设为封面
+        function useImageAsThumbnail() {
+            if (!currentImageData) {
+                showImageError('没有可用的图片');
+                return;
+            }
+
+            // 这里可以添加将图片保存为封面的逻辑
+            // 例如：保存到服务器，更新文章封面等
+
+            alert('封面设置功能正在开发中...');
+        }
+
+        // 导出题目 - 使用表单提交避免Blob URL
+        exportBtn.addEventListener('click', function() {
+            if (!currentArticle || !currentQuestions) {
+                showError('没有可导出的内容');
+                return;
+            }
+
+            const filename = exportFilename.value.trim() || '英语阅读题目.docx';
+
+            // 显示导出中状态
+            const originalText = exportBtn.innerHTML;
+            exportBtn.disabled = true;
+            exportBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 导出中...';
+
+            console.log('开始导出文档...');
+
+            // 创建表单并提交
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = `${API_BASE}/export`;
+
+            // 添加数据
+            const articleInputField = document.createElement('input');
+            articleInputField.type = 'hidden';
+            articleInputField.name = 'article';
+            articleInputField.value = currentArticle;
+            form.appendChild(articleInputField);
+
+            const questionsInput = document.createElement('input');
+            questionsInput.type = 'hidden';
+            questionsInput.name = 'questions_data';
+            questionsInput.value = JSON.stringify(currentQuestions);
+            form.appendChild(questionsInput);
+
+            const filenameInput = document.createElement('input');
+            filenameInput.type = 'hidden';
+            filenameInput.name = 'filename';
+            filenameInput.value = filename;
+            form.appendChild(filenameInput);
+
+            document.body.appendChild(form);
+            form.submit();
+            document.body.removeChild(form);
+
+            // 恢复按钮状态
+            setTimeout(() => {
+                exportBtn.disabled = false;
+                exportBtn.innerHTML = originalText;
+            }, 3000);
+        });
+
+        // 加载历史记录
+        function loadHistory() {
+            fetch(`${API_BASE}/history`)
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP错误! 状态: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                historyData = data;
+                displayHistory(data);
+            })
+            .catch(error => {
+                console.error('加载历史记录失败:', error);
+                historyList.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        <p>加载历史记录失败</p>
+                    </div>
+                `;
+            });
+        }
+
+        // 显示历史记录
+        function displayHistory(history) {
+            if (!history || history.length === 0) {
+                historyList.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fas fa-history"></i>
+                        <p>暂无历史记录</p>
+                    </div>
+                `;
+                return;
+            }
+
+            // 按时间倒序排列
+            history.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+            let html = '';
+
+            // 限制显示数量，避免过多
+            const displayItems = history.slice(0, 10);
+
+            displayItems.forEach(item => {
+                const date = new Date(item.timestamp);
+                const dateStr = date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                const title = item.filename || '未命名记录';
+                const preview = item.article ? item.article.substring(0, 100) + '...' : '无内容';
+
+                html += `
+                    <div class="history-item">
+                        <div class="history-title">${title}</div>
+                        <div class="history-preview">${preview}</div>
+                        <div class="history-date">${dateStr}</div>
+                        <div class="history-actions">
+                            <button class="history-btn view" onclick="viewHistory('${item.id}')">
+                                <i class="fas fa-eye"></i> 查看
+                            </button>
+                            <button class="history-btn delete" onclick="deleteHistory('${item.id}')">
+                                <i class="fas fa-trash"></i> 删除
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            historyList.innerHTML = html;
+        }
+
+        // 查看历史记录
+        function viewHistory(historyId) {
+            fetch(`${API_BASE}/history/${historyId}`)
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP错误! 状态: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (data.error) {
+                    showError(data.error);
+                } else {
+                    currentArticle = data.article;
+                    currentQuestions = { questions: data.questions };
+                    articleInput.value = currentArticle;
+                    charCount.textContent = currentArticle.length;
+                    displayQuestions(currentQuestions);
+                    exportSection.style.display = 'flex';
+                    showImageGenerationSection();
+
+                    // 在移动端查看历史记录后关闭侧边栏
+                    if (window.innerWidth <= 768) {
+                        sidebar.classList.remove('active');
+                    }
+                }
+            })
+            .catch(error => {
+                showError('加载历史记录失败: ' + error.message);
+            });
+        }
+
+        // 删除历史记录
+        function deleteHistory(historyId) {
+            if (!confirm('确定要删除这条历史记录吗？')) {
+                return;
+            }
+
+            fetch(`${API_BASE}/history/${historyId}`, {
+                method: 'DELETE'
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP错误! 状态: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (data.success) {
+                    loadHistory();
+                } else {
+                    showError('删除失败');
+                }
+            })
+            .catch(error => {
+                showError('删除失败: ' + error.message);
+            });
+        }
+
+        // 显示错误信息
+        function showError(message) {
+            errorAlert.innerHTML = `<i class="fas fa-exclamation-circle"></i> ${message}`;
+            errorAlert.style.display = 'block';
+            successAlert.style.display = 'none';
+
+            // 5秒后自动隐藏错误
+            setTimeout(() => {
+                errorAlert.style.display = 'none';
+            }, 5000);
+        }
+
+        // 将函数暴露给全局作用域，以便HTML调用
+        window.viewHistory = viewHistory;
+        window.deleteHistory = deleteHistory;
+    </script>
+</body>
+</html>
